@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مؤسسة التضامن للتمويل الاصغر - الإدارة المالية</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Cairo', 'sans-serif'] },
+                    colors: {
+                        primary: '#1e3a8a',
+                        accent: '#2563eb',
+                        success: '#059669',
+                        warning: '#f59e0b',
+                        danger: '#e11d48',
+                        surface: '#f8fafc'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .glass-header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+        
+        /* Table Styles */
+        .table-container { max-height: 60vh; overflow-y: auto; }
+        thead th { position: sticky; top: 0; z-index: 10; background-color: #f8fafc; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        
+        /* Modal Animation */
+        .modal-fade { animation: fadeIn 0.2s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-accent selection:text-white">
+
+    <!-- Header & Navigation -->
+    <header class="glass-header sticky top-0 z-40 border-b border-slate-200 shadow-sm">
+        <div class="container mx-auto px-4 lg:px-8">
+            <div class="flex flex-col md:flex-row justify-between items-center py-4 gap-4">
+                <!-- Logo & Title -->
+                <div class="flex items-center gap-4">
+                    <img src="https://192.168.1.4/SOGo.woa/WebServerResources/img/sogo-full.svg" 
+                         alt="شعار المؤسسة" 
+                         onerror="this.style.display='none'"
+                         class="h-16 md:h-20 w-auto object-contain drop-shadow-sm">
+                    <div>
+                        <h1 class="text-2xl font-bold text-primary tracking-tight">مؤسسة التضامن للتمويل الاصغر</h1>
+                        <p class="text-sm text-slate-500 font-semibold">الإدارة المالية</p>
+                    </div>
+                </div>
+
+                <!-- Tabs -->
+                <nav class="flex space-x-2 space-x-reverse bg-slate-100 p-1 rounded-lg">
+                    <button onclick="openTab('mainPage', this)" class="tab-btn active px-5 py-2 rounded-md text-sm font-bold text-primary bg-white shadow-sm transition-all duration-200">
+                        🏠 بيانات الموظفين
+                    </button>
+                    <button onclick="openTab('statsPage', this)" class="tab-btn px-5 py-2 rounded-md text-sm font-bold text-slate-500 hover:text-primary transition-all duration-200">
+                        📊 حصر السنوي والمؤقت
+                    </button>
+                    <button onclick="openTab('chartsPage', this)" class="tab-btn px-5 py-2 rounded-md text-sm font-bold text-slate-500 hover:text-primary transition-all duration-200">
+                        📈 التحليل البياني
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 lg:px-8 py-8">
+        
+        <!-- Tab 1: Main Data -->
+        <div id="mainPage" class="tab-content block">
+            
+            <!-- Quick Stats -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                <!-- 1. إجمالي السنوي شامل الرئيسي -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-5 flex flex-col justify-center items-center relative overflow-hidden group">
+                    <div class="absolute inset-0 bg-primary opacity-0 group-hover:opacity-5 transition-opacity duration-300"></div>
+                    <h4 class="text-slate-500 text-sm font-bold mb-1">إجمالي السنوي شامل الرئيسي</h4>
+                    <span class="text-4xl font-extrabold text-primary" id="totalBranches">0</span>
+                </div>
+                
+                <!-- 2. سنوي فروع -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-5 flex flex-col relative overflow-hidden">
+                    <div class="absolute right-0 top-0 bottom-0 w-1 bg-success"></div>
+                    <div class="flex justify-between items-center border-b border-slate-50 pb-3 mb-3">
+                        <h4 class="text-slate-600 font-bold">موظف سنوي (فروع)</h4>
+                        <span class="text-3xl font-extrabold text-success" id="annTotalMain">0</span>
+                    </div>
+                    <div class="flex justify-between text-sm font-bold text-slate-500 px-2">
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-500"></span>ذكر: <b id="annM" class="text-slate-800">0</b></span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-pink-500"></span>أنثى: <b id="annF" class="text-slate-800">0</b></span>
+                    </div>
+                </div>
+
+                <!-- 3. المكتب الرئيسي -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-5 flex flex-col justify-center items-center relative overflow-hidden group">
+                    <div class="absolute inset-0 bg-slate-800 opacity-0 group-hover:opacity-5 transition-opacity duration-300"></div>
+                    <div class="absolute right-0 top-0 bottom-0 w-1 bg-slate-800"></div>
+                    <h4 class="text-slate-600 text-sm font-bold mb-1">المكتب الرئيسي</h4>
+                    <span class="text-4xl font-extrabold text-slate-800" id="mainTabHeadOffice">0</span>
+                    <div class="flex gap-3 text-xs font-bold text-slate-500 mt-2 bg-slate-50 px-3 py-1 rounded-full">
+                        <span>ذكر: <b id="mainTabHeadM" class="text-slate-800">0</b></span>
+                        <span>أنثى: <b id="mainTabHeadF" class="text-slate-800">0</b></span>
+                    </div>
+                </div>
+
+                <!-- 4. مؤقت فروع -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-5 flex flex-col relative overflow-hidden">
+                    <div class="absolute right-0 top-0 bottom-0 w-1 bg-warning"></div>
+                    <div class="flex justify-between items-center border-b border-slate-50 pb-3 mb-3">
+                        <h4 class="text-slate-600 font-bold">موظف مؤقت (فروع)</h4>
+                        <span class="text-3xl font-extrabold text-warning" id="tmpTotalMain">0</span>
+                    </div>
+                    <div class="flex justify-between text-sm font-bold text-slate-500 px-2">
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-500"></span>ذكر: <b id="tmpM" class="text-slate-800">0</b></span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-pink-500"></span>أنثى: <b id="tmpF" class="text-slate-800">0</b></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Toolbar / Filters -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-4 mb-6 flex flex-col lg:flex-row gap-4 items-center justify-between">
+                
+                <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                    <select id="fMonth" onchange="runFilters()" class="bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-lg focus:ring-accent focus:border-accent block p-2.5 outline-none transition-colors">
+                        <option value="">كل الشهور (أحدث شهر)</option>
+                    </select>
+                    <select id="fSite" onchange="runFilters()" class="bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-lg focus:ring-accent focus:border-accent block p-2.5 outline-none transition-colors">
+                        <option value="">كل الفروع</option>
+                    </select>
+                    <select id="fDept" onchange="runFilters()" class="bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-lg focus:ring-accent focus:border-accent block p-2.5 outline-none transition-colors">
+                        <option value="">كل الإدارات</option>
+                    </select>
+                    <select id="fJob" onchange="runFilters()" class="bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-lg focus:ring-accent focus:border-accent block p-2.5 outline-none transition-colors">
+                        <option value="">كل الوظائف</option>
+                    </select>
+                    <select id="fStatus" onchange="runFilters()" class="bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-lg focus:ring-accent focus:border-accent block p-2.5 outline-none transition-colors">
+                        <option value="">كل الحالات</option>
+                        <option value="سنوى">سنوي</option>
+                        <option value="مؤقت">مؤقت</option>
+                    </select>
+                    <select id="fGender" onchange="runFilters()" class="bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-lg focus:ring-accent focus:border-accent block p-2.5 outline-none transition-colors">
+                        <option value="">كل الأنواع</option>
+                        <option value="ذكر">ذكر</option>
+                        <option value="أنثى">أنثى</option>
+                    </select>
+                    <div class="relative flex-grow lg:w-64">
+                        <input type="text" id="fSearch" oninput="runFilters()" placeholder="بحث بالاسم أو الكود..." class="w-full bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-lg focus:ring-accent focus:border-accent block p-2.5 pr-10 outline-none transition-colors">
+                        <svg class="w-4 h-4 text-slate-400 absolute top-3.5 right-3" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20">
+                            <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 19-4-4m0-7A7 7 0 1 1 1 8a7 7 0 0 1 14 0Z"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
+                    <input type="file" id="fileIn" accept=".xlsx, .xls" class="hidden" onchange="loadFile(event)">
+                    <button onclick="document.getElementById('fileIn').click()" class="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white text-sm font-bold py-2.5 px-4 rounded-lg transition-colors shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                        رفع ملف
+                    </button>
+                    <button onclick="triggerSave()" class="flex items-center gap-2 bg-success hover:bg-emerald-700 text-white text-sm font-bold py-2.5 px-4 rounded-lg transition-colors shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path></svg>
+                        حفظ البيانات
+                    </button>
+                    <button onclick="exportToExcel()" class="flex items-center gap-2 bg-accent hover:bg-blue-700 text-white text-sm font-bold py-2.5 px-4 rounded-lg transition-colors shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                        تصدير Excel
+                    </button>
+                    <button onclick="triggerClear()" class="flex items-center gap-2 bg-danger hover:bg-rose-700 text-white text-sm font-bold py-2.5 px-4 rounded-lg transition-colors shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        مسح الكل
+                    </button>
+                </div>
+            </div>
+
+            <!-- Active Filters -->
+            <div id="activeFiltersContainer" class="flex flex-wrap items-center gap-2 mb-4 hidden"></div>
+
+            <!-- Department Counts -->
+            <div id="deptCountsContainer" class="bg-white rounded-xl shadow-sm border border-slate-100 p-4 mb-6 flex flex-wrap justify-center items-center gap-4 md:gap-8 hidden">
+                <!-- Data will be injected here -->
+            </div>
+
+            <!-- Table -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+                <div class="table-container">
+                    <table class="w-full text-sm text-center text-slate-600">
+                        <thead class="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200">
+                            <tr>
+                                <th scope="col" class="px-4 py-4 font-bold">الشهر</th>
+                                <th scope="col" class="px-4 py-4 font-bold">الكود</th>
+                                <th scope="col" class="px-4 py-4 font-bold text-right">الاسم</th>
+                                <th scope="col" class="px-4 py-4 font-bold">الفرع</th>
+                                <th scope="col" class="px-4 py-4 font-bold">الإدارة</th>
+                                <th scope="col" class="px-4 py-4 font-bold">تاريخ التعيين</th>
+                                <th scope="col" class="px-4 py-4 font-bold">الوظيفة</th>
+                                <th scope="col" class="px-4 py-4 font-bold">تأمين</th>
+                                <th scope="col" class="px-4 py-4 font-bold">قومي</th>
+                                <th scope="col" class="px-4 py-4 font-bold">النوع</th>
+                                <th scope="col" class="px-4 py-4 font-bold">الحالة</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="divide-y divide-slate-100">
+                            <!-- Data will be injected here -->
+                            <tr><td colspan="11" class="py-10 text-slate-400">لا توجد بيانات لعرضها، يرجى رفع ملف Excel.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 2: Stats & Counts -->
+        <div id="statsPage" class="tab-content hidden">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                
+                <!-- Head Office Input -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-5">
+                    <h4 class="text-primary text-sm font-bold mb-4 text-center border-b pb-2">
+                        قوة المكتب الرئيسي المضافة
+                        <span id="headOfficeMonthDisplay" class="text-xs font-normal text-slate-400 block mt-1"></span>
+                    </h4>
+                    <div class="flex gap-4 justify-center">
+                        <div class="flex flex-col items-center">
+                            <label class="text-xs text-slate-500 mb-1 font-bold">ذكر</label>
+                            <input type="number" id="headMale" value="0" readonly class="w-20 text-center border border-slate-200 rounded-lg py-1.5 outline-none font-bold text-blue-700 bg-slate-100 cursor-not-allowed opacity-80" title="يتم قراءة هذا العدد تلقائياً من الملف">
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <label class="text-xs text-slate-500 mb-1 font-bold">أنثى</label>
+                            <input type="number" id="headFemale" value="0" readonly class="w-20 text-center border border-slate-200 rounded-lg py-1.5 outline-none font-bold text-pink-700 bg-slate-100 cursor-not-allowed opacity-80" title="يتم قراءة هذا العدد تلقائياً من الملف">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Totals -->
+                <div class="bg-primary text-white rounded-xl shadow-sm p-5 flex flex-col justify-center items-center relative overflow-hidden">
+                    <svg class="absolute opacity-10 -right-4 -bottom-4 w-32 h-32" fill="currentColor" viewBox="0 0 20 20"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z"></path></svg>
+                    <h4 class="text-blue-100 text-sm font-bold mb-1">إجمالي القوة الكلية</h4>
+                    <span class="text-4xl font-extrabold mb-2" id="totalAllDisplay">0</span>
+                    <div class="flex gap-4 text-sm font-bold bg-white/20 px-3 py-1 rounded-full backdrop-blur-sm">
+                        <span>ذكر: <b id="totalAllM">0</b></span>
+                        <span>أنثى: <b id="totalAllF">0</b></span>
+                    </div>
+                </div>
+
+                <div class="bg-success text-white rounded-xl shadow-sm p-5 flex flex-col justify-center items-center relative overflow-hidden">
+                    <h4 class="text-emerald-100 text-sm font-bold mb-1">إجمالي السنوي (شامل الرئيسي)</h4>
+                    <span class="text-4xl font-extrabold mb-2" id="annTotalDisplay">0</span>
+                    <div class="flex gap-4 text-sm font-bold bg-white/20 px-3 py-1 rounded-full backdrop-blur-sm">
+                        <span>ذكر: <b id="annTotalM">0</b></span>
+                        <span>أنثى: <b id="annTotalF">0</b></span>
+                    </div>
+                </div>
+
+                <div class="bg-warning text-white rounded-xl shadow-sm p-5 flex flex-col justify-center items-center relative overflow-hidden">
+                    <h4 class="text-amber-100 text-sm font-bold mb-1">إجمالي المؤقت</h4>
+                    <span class="text-4xl font-extrabold mb-2" id="tmpTotalDisplay">0</span>
+                    <div class="flex gap-4 text-sm font-bold bg-white/20 px-3 py-1 rounded-full backdrop-blur-sm">
+                        <span>ذكر: <b id="tmpTotalM">0</b></span>
+                        <span>أنثى: <b id="tmpTotalF">0</b></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Job Listings -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+                    <div class="bg-emerald-50 border-b border-emerald-100 px-5 py-3">
+                        <h3 class="text-success font-bold text-lg flex items-center gap-2">🟢 وظائف السنوي (فروع)</h3>
+                    </div>
+                    <div id="jobListAnnual" class="p-5 max-h-96 overflow-y-auto divide-y divide-slate-100">
+                        <p class="text-slate-400 text-sm text-center">لا توجد بيانات</p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+                    <div class="bg-amber-50 border-b border-amber-100 px-5 py-3">
+                        <h3 class="text-warning font-bold text-lg flex items-center gap-2">🟡 وظائف المؤقت (فروع)</h3>
+                    </div>
+                    <div id="jobListTemp" class="p-5 max-h-96 overflow-y-auto divide-y divide-slate-100">
+                        <p class="text-slate-400 text-sm text-center">لا توجد بيانات</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 3: Charts -->
+        <div id="chartsPage" class="tab-content hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+                <!-- Chart 1 -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-5">
+                    <h3 class="text-primary font-bold text-center mb-6 border-b pb-3">توزيع النوع (إجمالي القوة)</h3>
+                    <div class="relative h-64 w-full flex justify-center">
+                        <canvas id="genderChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Chart 2 -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-5">
+                    <h3 class="text-primary font-bold text-center mb-6 border-b pb-3">توزيع الحالة (سنوي/مؤقت)</h3>
+                    <div class="relative h-64 w-full flex justify-center">
+                        <canvas id="statusChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Chart 3 (Spans 2 cols on large screens) -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-5 xl:col-span-3 lg:col-span-2">
+                    <h3 class="text-primary font-bold text-center mb-6 border-b pb-3">أكبر 10 فروع (أخصائي تمويل - سنوي ومؤقت)</h3>
+                    <div class="relative h-80 w-full">
+                        <canvas id="branchChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Custom Modals -->
+    <div id="messageModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 mx-4 modal-fade text-center">
+            <div id="messageModalIcon" class="mx-auto w-12 h-12 mb-4 rounded-full flex items-center justify-center"></div>
+            <h3 class="text-xl font-bold text-slate-800 mb-2" id="messageModalTitle">رسالة</h3>
+            <p class="text-sm text-slate-600 mb-6" id="messageModalText">تمت العملية بنجاح</p>
+            <button onclick="closeMessageModal()" class="w-full px-4 py-2 text-sm font-bold text-white bg-primary hover:bg-blue-800 rounded-lg transition-colors">حسناً</button>
+        </div>
+    </div>
+
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 mx-4 modal-fade">
+            <h3 class="text-xl font-bold text-danger mb-2">تحذير</h3>
+            <p class="text-sm text-slate-600 mb-6" id="confirmModalText">هل أنت متأكد من تنفيذ هذا الإجراء؟</p>
+            <div class="flex gap-3 justify-end">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">إلغاء</button>
+                <button id="confirmBtn" class="px-4 py-2 text-sm font-bold text-white bg-danger hover:bg-rose-800 rounded-lg transition-colors">نعم، متأكد</button>
+            </div>
+        </div>
+    </div>
+
+
+<script>
+    // --- Global Variables ---
+    let employees = [];
+    let headOfficeData = {}; // لتخزين بيانات المكتب الرئيسي لكل شهر بشكل مستقل
+    let charts = {};
+    const arabicMonths = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+
+    // --- Helpers ---
+    function getLatestMonth() {
+        if (!employees || employees.length === 0) return "";
+        let latestMonth = "";
+        let maxVal = -1;
+        
+        employees.forEach(e => {
+            if (e.month && e.month !== "-") {
+                const parts = e.month.split(" ");
+                if (parts.length === 2) {
+                    const mIdx = arabicMonths.indexOf(parts[0]);
+                    const y = parseInt(parts[1]);
+                    if (mIdx !== -1 && !isNaN(y)) {
+                        const val = y * 100 + mIdx;
+                        if (val > maxVal) {
+                            maxVal = val;
+                            latestMonth = e.month;
+                        }
+                    }
+                } else if (maxVal === -1) {
+                    latestMonth = e.month; 
+                }
+            }
+        });
+        return latestMonth !== "" ? latestMonth : (employees[0] ? employees[0].month : "");
+    }
+
+    Chart.register(ChartDataLabels);
+    Chart.defaults.font.family = "'Cairo', sans-serif";
+
+    function openTab(tabId, btnElement) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('block'));
+        
+        document.querySelectorAll('.tab-btn').forEach(b => {
+            b.classList.remove('active', 'text-primary', 'bg-white', 'shadow-sm');
+            b.classList.add('text-slate-500');
+        });
+        
+        document.getElementById(tabId).classList.remove('hidden');
+        document.getElementById(tabId).classList.add('block');
+        
+        if(btnElement) {
+            btnElement.classList.remove('text-slate-500');
+            btnElement.classList.add('active', 'text-primary', 'bg-white', 'shadow-sm');
+        }
+    }
+
+    // --- Excel Data Parsing (Fixed & Aggressive) ---
+    function parseExcelDate(val, isMonthOnly = false) {
+        if (!val || val === "-") return "-";
+        
+        let d, m, y;
+        
+        if (!isNaN(val) && val > 20000) {
+            let date = new Date(Math.round((val - 25569) * 86400 * 1000));
+            d = date.getUTCDate();
+            m = date.getUTCMonth();
+            y = date.getUTCFullYear();
+        } else {
+            let strVal = val.toString().trim();
+            let parts = strVal.split(/[-/]/);
+            
+            if (parts.length >= 3) {
+                if (parts[0].length === 4) {
+                    y = parseInt(parts[0], 10); m = parseInt(parts[1], 10) - 1; d = parseInt(parts[2], 10);
+                } else if (parts[2].length === 4) {
+                    let p0 = parseInt(parts[0], 10); let p1 = parseInt(parts[1], 10);
+                    d = p0; m = p1 - 1; y = parseInt(parts[2], 10);
+                    if (m > 11) { m = p0 - 1; d = p1; }
+                } else {
+                    let date = new Date(val);
+                    if(isNaN(date.getTime())) return "-";
+                    d = date.getDate(); m = date.getMonth(); y = date.getFullYear();
+                }
+            } else {
+                let date = new Date(val);
+                if(isNaN(date.getTime())) return "-";
+                d = date.getDate(); m = date.getMonth(); y = date.getFullYear();
+            }
+        }
+        
+        if (isNaN(m) || isNaN(y) || m < 0 || m > 11) return "-";
+        return isMonthOnly ? (arabicMonths[m] + " " + y) : (d + "-" + (m + 1) + "-" + y);
+    }
+
+    function getSmartVal(row, targets) {
+        const keys = Object.keys(row);
+        const normalize = (str) => str.toString().trim().replace(/[أإآ]/g, 'ا').replace(/[ىي]/g, 'ي').replace(/[ةه]/g, 'ه').replace(/\s/g, '').toLowerCase();
+        
+        for (let target of targets) {
+            let normTarget = normalize(target);
+            let foundKey = keys.find(k => normalize(k).includes(normTarget));
+            if (foundKey && row[foundKey] !== undefined) return row[foundKey].toString().trim();
+        }
+        return "-";
+    }
+
+    function loadFile(e) {
+        const file = e.target.files[0];
+        if(!file) return;
+        
+        document.getElementById('tableBody').innerHTML = `<tr><td colspan="11" class="py-10 text-primary font-bold animate-pulse">جاري معالجة البيانات...</td></tr>`;
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            try {
+                const wb = XLSX.read(new Uint8Array(ev.target.result), {type: 'array'});
+                const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+                
+                // استخراج الشهر الأساسي للملف كمرجع
+                let fileMonth = null;
+                for (let row of json) {
+                    let m = parseExcelDate(getSmartVal(row, ['شهر', 'month', 'الشهر']), true);
+                    if (m && m !== "-") { fileMonth = m; break; }
+                }
+
+                // فحص مكثف وشامل (Aggressive Scan) لأعداد المكتب الرئيسي في كل صف
+                for (let row of json) {
+                    let hmVal = 0, hfVal = 0, rowMonth = null;
+
+                    for (let key of Object.keys(row)) {
+                        let normKey = key.toString().replace(/[أإآ]/g, 'ا').replace(/[ىي]/g, 'ي').replace(/[ةه]/g, 'ه').replace(/\s/g, '').toLowerCase();
+
+                        // التقاط الأرقام بذكاء من أي عمود يحتوي على "مكتب/رئيسي" و"ذكر/أنثى"
+                        if ((normKey.includes('مكتب') || normKey.includes('رئيسي')) && normKey.includes('ذكر') && !normKey.includes('انث')) {
+                            let v = parseInt(row[key]);
+                            if (!isNaN(v) && v > 0) hmVal = v;
+                        }
+                        if ((normKey.includes('مكتب') || normKey.includes('رئيسي')) && (normKey.includes('انث') || normKey.includes('اناث'))) {
+                            let v = parseInt(row[key]);
+                            if (!isNaN(v) && v > 0) hfVal = v;
+                        }
+                        // التقاط الشهر إذا كان في نفس الصف
+                        if (normKey.includes('شهر') || normKey.includes('month') || normKey.includes('تاريخ')) {
+                            let m = parseExcelDate(row[key], true);
+                            if (m && m !== "-") rowMonth = m;
+                        }
+                    }
+
+                    if (hmVal > 0 || hfVal > 0) {
+                        let targetMonth = (rowMonth && rowMonth !== "-") ? rowMonth : fileMonth;
+                        if (targetMonth) {
+                            if (!headOfficeData[targetMonth]) headOfficeData[targetMonth] = {m: 0, f: 0};
+                            if (hmVal > 0) headOfficeData[targetMonth].m = hmVal;
+                            if (hfVal > 0) headOfficeData[targetMonth].f = hfVal;
+                        }
+                    }
+                }
+
+                const newData = json.map(row => {
+                    const nat = getSmartVal(row, ['الرقم القومي', 'قومي', 'national']);
+                    const statusRow = getSmartVal(row, ['الحالة', 'عقد', 'status']);
+                    let status = (file.name.includes("مؤقت") || (statusRow && statusRow.toString().includes("مؤقت"))) ? "مؤقت" : "سنوى";
+                    let gender = (nat !== "-" && nat.length >= 13) ? (parseInt(nat.charAt(12)) % 2 !== 0 ? "ذكر" : "أنثى") : "-";
+                    return {
+                        month: parseExcelDate(getSmartVal(row, ['الشهر', 'تقرير', 'month']), true),
+                        id: getSmartVal(row, ['كود', 'ID', 'code']),
+                        name: getSmartVal(row, ['اسم', 'name']),
+                        site: getSmartVal(row, ['الفرع', 'site']),
+                        department: getSmartVal(row, ['الإدارة', 'ادارة', 'department', 'dept']),
+                        hDate: parseExcelDate(getSmartVal(row, ['تعيين', 'hiring']), false),
+                        job: getSmartVal(row, ['الوظيفة', 'job']),
+                        ins: getSmartVal(row, ['تأمين', 'insurance']),
+                        nat: nat, gender: gender, status: status
+                    };
+                });
+                employees = [...employees, ...newData];
+                initFilters(); 
+                runFilters();
+                showCustomMessage("تم بنجاح", "تم استيراد البيانات من الملف بنجاح.", "success");
+            } catch (err) {
+                showCustomMessage("خطأ", "حدث خطأ أثناء قراءة الملف. تأكد من صيغة الملف.", "error");
+                document.getElementById('tableBody').innerHTML = `<tr><td colspan="11" class="py-10 text-danger">حدث خطأ أثناء تحميل البيانات.</td></tr>`;
+            }
+            e.target.value = ''; 
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    // --- Data Processing & Rendering ---
+    function initFilters() {
+        const getUniques = (key) => [...new Set(employees.map(d => d[key]))].filter(x => x && x !== "-");
+        
+        const uniqueMonths = getUniques('month');
+        uniqueMonths.sort((a, b) => {
+             const getVal = (m) => {
+                 const p = m.split(" ");
+                 if(p.length !== 2) return 0;
+                 return parseInt(p[1]) * 100 + arabicMonths.indexOf(p[0]);
+             };
+             return getVal(b) - getVal(a);
+        });
+
+        document.getElementById('fMonth').innerHTML = '<option value="">كل الشهور (أحدث شهر)</option>' + uniqueMonths.map(m => `<option value="${m}">${m}</option>`).join('');
+        document.getElementById('fSite').innerHTML = '<option value="">كل الفروع</option>' + getUniques('site').sort().map(s => `<option value="${s}">${s}</option>`).join('');
+        document.getElementById('fDept').innerHTML = '<option value="">كل الإدارات</option>' + getUniques('department').sort().map(d => `<option value="${d}">${d}</option>`).join('');
+        document.getElementById('fJob').innerHTML = '<option value="">كل الوظائف</option>' + getUniques('job').sort().map(j => `<option value="${j}">${j}</option>`).join('');
+    }
+
+    function runFilters() {
+        const rawMonth = document.getElementById('fMonth').value;
+        const sV = document.getElementById('fSite').value;
+        const dV = document.getElementById('fDept').value;
+        const jV = document.getElementById('fJob').value;
+        const stV = document.getElementById('fStatus').value;
+        const gV = document.getElementById('fGender').value;
+        const s = document.getElementById('fSearch').value.toLowerCase();
+        
+        const latestMonth = getLatestMonth();
+        const mV = rawMonth === "" ? latestMonth : rawMonth;
+        
+        const activeFilters = [
+            { id: 'fMonth', label: 'الشهر', val: rawMonth !== "" ? rawMonth : "" },
+            { id: 'fSite', label: 'الفرع', val: sV },
+            { id: 'fDept', label: 'الإدارة', val: dV },
+            { id: 'fJob', label: 'الوظيفة', val: jV },
+            { id: 'fStatus', label: 'الحالة', val: stV },
+            { id: 'fGender', label: 'النوع', val: gV },
+            { id: 'fSearch', label: 'البحث', val: document.getElementById('fSearch').value }
+        ];
+
+        let activeHtml = '';
+        activeFilters.forEach(f => {
+            if(f.val !== "") {
+                activeHtml += `
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-accent border border-blue-200 shadow-sm transition-all">
+                        ${f.label}: ${f.val}
+                        <button onclick="clearFilter('${f.id}')" class="hover:bg-accent hover:text-white rounded-full p-0.5 transition-colors focus:outline-none">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </span>
+                `;
+            }
+        });
+
+        const activeContainer = document.getElementById('activeFiltersContainer');
+        if(activeHtml !== '') {
+            activeHtml += `<button onclick="clearAllFilters()" class="text-xs text-slate-500 hover:text-danger font-bold underline px-2 transition-colors focus:outline-none">مسح الفلاتر</button>`;
+            activeContainer.innerHTML = activeHtml;
+            activeContainer.classList.remove('hidden');
+        } else {
+            activeContainer.innerHTML = '';
+            activeContainer.classList.add('hidden');
+        }
+
+        const filtered = employees.filter(d => 
+            (mV === "" || d.month === mV) && 
+            (sV === "" || d.site === sV) && 
+            (dV === "" || d.department === dV) && 
+            (jV === "" || d.job === jV) && 
+            (stV === "" || d.status === stV) &&
+            (gV === "" || d.gender === gV) &&
+            (d.name.toString().toLowerCase().includes(s) || d.id.toString().includes(s))
+        );
+        render(filtered, mV);
+    }
+
+    function clearFilter(id) { document.getElementById(id).value = ''; runFilters(); }
+    function clearAllFilters() { ['fMonth', 'fSite', 'fDept', 'fJob', 'fStatus', 'fGender', 'fSearch'].forEach(id => { document.getElementById(id).value = ''; }); runFilters(); }
+
+    function render(list, selectedMonth) {
+        const map = new Map(); 
+        list.forEach(e => { 
+            let k = (e.id && e.id !== "-") ? e.id : e.name; 
+            map.set(k, e);
+        });
+        const uniqueList = Array.from(map.values());
+
+        const tbody = document.getElementById('tableBody');
+        if(uniqueList.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="11" class="py-10 text-slate-400">لا توجد بيانات مطابقة للبحث.</td></tr>`;
+        } else {
+            tbody.innerHTML = uniqueList.map(d => `
+                <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="px-4 py-3 whitespace-nowrap">${d.month}</td>
+                    <td class="px-4 py-3 font-bold text-slate-700">${d.id}</td>
+                    <td class="px-4 py-3 text-right text-primary font-semibold whitespace-nowrap">${d.name}</td>
+                    <td class="px-4 py-3 whitespace-nowrap">${d.site}</td>
+                    <td class="px-4 py-3 whitespace-nowrap font-bold text-slate-600">${d.department}</td>
+                    <td class="px-4 py-3 whitespace-nowrap">${d.hDate}</td>
+                    <td class="px-4 py-3 text-xs font-bold text-slate-500 bg-slate-50">${d.job}</td>
+                    <td class="px-4 py-3">${d.ins}</td>
+                    <td class="px-4 py-3 text-xs tracking-wider">${d.nat}</td>
+                    <td class="px-4 py-3">${d.gender === 'ذكر' ? '<span class="text-blue-600 font-bold">ذكر</span>' : (d.gender === 'أنثى' ? '<span class="text-pink-600 font-bold">أنثى</span>' : '-')}</td>
+                    <td class="px-4 py-3">
+                        <span class="px-2 py-1 rounded-full text-xs font-bold ${d.status === 'سنوى' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                            ${d.status}
+                        </span>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // إستخراج بيانات المكتب الرئيسي
+        let hM = 0, hF = 0;
+        if (selectedMonth) {
+            if (headOfficeData[selectedMonth]) {
+                hM = headOfficeData[selectedMonth].m;
+                hF = headOfficeData[selectedMonth].f;
+                document.getElementById('headOfficeMonthDisplay').innerText = `(لشهر: ${selectedMonth})`;
+            } else {
+                document.getElementById('headOfficeMonthDisplay').innerText = `(لشهر: ${selectedMonth} - لا توجد بيانات رئيسي)`;
+            }
+        } else {
+            document.getElementById('headOfficeMonthDisplay').innerText = ``;
+        }
+        
+        document.getElementById('headMale').value = hM;
+        document.getElementById('headFemale').value = hF;
+
+        // تحديث أرقام المكتب الرئيسي في الداشبورد الرئيسي
+        document.getElementById('mainTabHeadOffice').innerText = hM + hF;
+        document.getElementById('mainTabHeadM').innerText = hM;
+        document.getElementById('mainTabHeadF').innerText = hF;
+
+        // حساب وعرض الإدارات
+        const deptCounts = {};
+        uniqueList.forEach(e => {
+            const d = (e.department && e.department !== "-") ? e.department : "غير محدد";
+            deptCounts[d] = (deptCounts[d] || 0) + 1;
+        });
+        
+        const normalizeStr = (s) => s.replace(/[أإآ]/g, 'ا').replace(/[ىي]/g, 'ي').replace(/[ةه]/g, 'ه').trim();
+        const desiredOrder = ["الادارة المالية", "العمليات", "الشئون الادارية", "نظم المعلومات", "الموارد البشرية", "ذوى الاحتياجات الخاصة"].map(normalizeStr);
+
+        let deptHtml = Object.entries(deptCounts)
+            .sort((a, b) => {
+                let idxA = desiredOrder.indexOf(normalizeStr(a[0]));
+                let idxB = desiredOrder.indexOf(normalizeStr(b[0]));
+                if (idxA === -1) idxA = 999; 
+                if (idxB === -1) idxB = 999;
+                return idxA !== idxB ? idxA - idxB : b[1] - a[1];
+            })
+            .map(([dept, count]) => `
+                <div class="flex flex-col items-center justify-center px-2">
+                    <span class="text-xs font-bold text-slate-500 whitespace-nowrap mb-1">${dept}</span>
+                    <span class="text-accent text-xl font-extrabold">${count}</span>
+                </div>
+            `)
+            .join('<div class="hidden sm:block w-px h-10 bg-slate-200"></div>');
+            
+        deptHtml += `
+            <div class="hidden sm:block w-px h-10 bg-slate-200"></div>
+            <div class="flex flex-col items-center justify-center px-2">
+                <span class="text-xs font-bold text-slate-800 whitespace-nowrap mb-1">الإجمالي</span>
+                <span class="text-primary text-xl font-extrabold">${uniqueList.length}</span>
+            </div>
+        `;
+
+        const deptContainer = document.getElementById('deptCountsContainer');
+        if (uniqueList.length === 0) {
+            deptContainer.innerHTML = '<span class="text-slate-400">لا توجد بيانات للإدارات</span>';
+            deptContainer.classList.add('hidden');
+        } else {
+            deptContainer.innerHTML = deptHtml;
+            deptContainer.classList.remove('hidden');
+            deptContainer.classList.add('flex');
+        }
+
+        const annB = uniqueList.filter(e => e.status === 'سنوى');
+        const tmpB = uniqueList.filter(e => e.status === 'مؤقت');
+
+        document.getElementById('totalBranches').innerText = annB.length + hM + hF;
+        document.getElementById('annTotalMain').innerText = annB.length;
+        document.getElementById('annM').innerText = annB.filter(e=>e.gender==='ذكر').length;
+        document.getElementById('annF').innerText = annB.filter(e=>e.gender==='أنثى').length;
+        document.getElementById('tmpTotalMain').innerText = tmpB.length;
+        document.getElementById('tmpM').innerText = tmpB.filter(e=>e.gender==='ذكر').length;
+        document.getElementById('tmpF').innerText = tmpB.filter(e=>e.gender==='أنثى').length;
+
+        document.getElementById('totalAllDisplay').innerText = uniqueList.length + hM + hF;
+        document.getElementById('totalAllM').innerText = uniqueList.filter(e=>e.gender==='ذكر').length + hM;
+        document.getElementById('totalAllF').innerText = uniqueList.filter(e=>e.gender==='أنثى').length + hF;
+        
+        document.getElementById('annTotalDisplay').innerText = annB.length + hM + hF;
+        document.getElementById('annTotalM').innerText = annB.filter(e=>e.gender==='ذكر').length + hM;
+        document.getElementById('annTotalF').innerText = annB.filter(e=>e.gender==='أنثى').length + hF;
+        
+        document.getElementById('tmpTotalDisplay').innerText = tmpB.length;
+        document.getElementById('tmpTotalM').innerText = tmpB.filter(e=>e.gender==='ذكر').length;
+        document.getElementById('tmpTotalF').innerText = tmpB.filter(e=>e.gender==='أنثى').length;
+
+        const updateJobs = (data, id) => {
+            const jobs = {}; 
+            data.forEach(e => { if(e.job !== "-") jobs[e.job] = (jobs[e.job] || 0) + 1; });
+            const html = Object.entries(jobs).sort((a,b)=>b[1]-a[1]).map(([j,c]) => `
+                <div class="flex justify-between items-center py-2 px-1 hover:bg-slate-50 transition-colors">
+                    <span class="text-sm font-semibold text-slate-700">${j}</span>
+                    <span class="bg-slate-200 text-slate-700 py-0.5 px-2 rounded-full text-xs font-bold">${c}</span>
+                </div>
+            `).join('');
+            document.getElementById(id).innerHTML = html || '<p class="text-slate-400 text-sm text-center">لا توجد بيانات</p>';
+        };
+        updateJobs(annB, 'jobListAnnual'); 
+        updateJobs(tmpB, 'jobListTemp');
+        
+        updateCharts(uniqueList, hM, hF);
+    }
+
+    function updateCharts(uniqueData, hM, hF) {
+        const male = uniqueData.filter(e => e.gender === 'ذكر').length + hM;
+        const female = uniqueData.filter(e => e.gender === 'أنثى').length + hF;
+        const ann = uniqueData.filter(e => e.status === 'سنوى').length + hM + hF;
+        const tmp = uniqueData.filter(e => e.status === 'مؤقت').length;
+
+        const branchMap = {};
+        const normalizeStr = (s) => s.replace(/[أإآ]/g, 'ا').replace(/[ىي]/g, 'ي').replace(/[ةه]/g, 'ه').trim();
+        
+        uniqueData.forEach(e => { 
+            if(e.site !== "-" && e.job) {
+                const normJob = normalizeStr(e.job);
+                if (normJob.includes("اخصائي تمويل")) {
+                    branchMap[e.site] = (branchMap[e.site] || 0) + 1; 
+                }
+            }
+        });
+        const topBranches = Object.entries(branchMap).sort((a,b) => b[1] - a[1]).slice(0, 10);
+
+        const commonOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom', labels: { font: { family: "'Cairo', sans-serif", size: 13 } } },
+                datalabels: {
+                    color: '#ffffff',
+                    anchor: 'center',
+                    align: 'center',
+                    font: { weight: 'bold', size: 16, family: "'Cairo', sans-serif" },
+                    formatter: (value) => value > 0 ? value : ''
+                }
+            }
+        };
+
+        if (charts.gender) charts.gender.destroy();
+        charts.gender = new Chart(document.getElementById('genderChart'), {
+            type: 'doughnut',
+            data: { 
+                labels: ['ذكور', 'إناث'], 
+                datasets: [{ 
+                    data: [male, female], 
+                    backgroundColor: ['#2563eb', '#db2777'],
+                    borderWidth: 2,
+                    borderColor: '#ffffff',
+                    datalabels: { color: '#000000' }
+                }] 
+            },
+            options: { ...commonOptions, cutout: '50%' }
+        });
+
+        if (charts.status) charts.status.destroy();
+        charts.status = new Chart(document.getElementById('statusChart'), {
+            type: 'pie',
+            data: { 
+                labels: ['سنوي', 'مؤقت'], 
+                datasets: [{ 
+                    data: [ann, tmp], 
+                    backgroundColor: ['#059669', '#f59e0b'],
+                    borderWidth: 2,
+                    borderColor: '#ffffff'
+                }] 
+            },
+            options: commonOptions
+        });
+
+        if (charts.branch) charts.branch.destroy();
+        charts.branch = new Chart(document.getElementById('branchChart'), {
+            type: 'bar',
+            data: { 
+                labels: topBranches.map(x => x[0]), 
+                datasets: [{ 
+                    label: 'عدد الموظفين', 
+                    data: topBranches.map(x => x[1]), 
+                    backgroundColor: '#1e3a8a',
+                    borderRadius: 4
+                }] 
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { 
+                    datalabels: { anchor: 'end', align: 'top', color: '#1e3a8a', font: { weight: 'bold' } },
+                    legend: { display: false }
+                },
+                scales: { 
+                    y: { beginAtZero: true, grid: { color: '#f1f5f9' }, border: { dash: [4, 4] } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    }
+
+    // --- Modals Logic ---
+    function showCustomMessage(title, text, type = 'info') {
+        document.getElementById('messageModalTitle').innerText = title;
+        document.getElementById('messageModalText').innerText = text;
+        const iconDiv = document.getElementById('messageModalIcon');
+        iconDiv.innerHTML = '';
+        iconDiv.className = 'mx-auto w-14 h-14 mb-4 rounded-full flex items-center justify-center';
+        
+        if(type === 'success') {
+            iconDiv.classList.add('bg-emerald-100', 'text-emerald-600');
+            iconDiv.innerHTML = '<svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>';
+        } else if (type === 'error') {
+            iconDiv.classList.add('bg-rose-100', 'text-rose-600');
+            iconDiv.innerHTML = '<svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>';
+        } else {
+            iconDiv.classList.add('bg-blue-100', 'text-blue-600');
+            iconDiv.innerHTML = '<svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>';
+        }
+        document.getElementById('messageModal').classList.remove('hidden');
+        document.getElementById('messageModal').classList.add('flex');
+    }
+
+    function closeMessageModal() {
+        document.getElementById('messageModal').classList.add('hidden');
+        document.getElementById('messageModal').classList.remove('flex');
+    }
+
+    function showConfirmModal(text, onConfirm) {
+        document.getElementById('confirmModalText').innerText = text;
+        document.getElementById('confirmModal').classList.remove('hidden');
+        document.getElementById('confirmModal').classList.add('flex');
+        document.getElementById('confirmBtn').onclick = () => { closeConfirmModal(); onConfirm(); };
+    }
+    function closeConfirmModal() {
+        document.getElementById('confirmModal').classList.add('hidden');
+        document.getElementById('confirmModal').classList.remove('flex');
+    }
+
+    function triggerSave() {
+        if(employees.length === 0) { showCustomMessage("تنبيه", "لا توجد بيانات لحفظها.", "error"); return; }
+        localStorage.setItem('tadamun_db_final_v2026', JSON.stringify({
+            data: employees, 
+            headOfficeData: headOfficeData
+        }));
+        showCustomMessage("نجاح", "تم حفظ البيانات محلياً بنجاح.", "success");
+    }
+
+    function exportToExcel() {
+        if(employees.length === 0) { showCustomMessage("تنبيه", "لا توجد بيانات لتصديرها.", "error"); return; }
+        const ws = XLSX.utils.json_to_sheet(employees);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Report");
+        XLSX.writeFile(wb, "Tadamun_Financial_Report.xlsx");
+    }
+
+    function triggerClear() {
+        if(employees.length === 0) return;
+        showConfirmModal("هل أنت متأكد من مسح جميع البيانات؟ لا يمكن التراجع عن هذا الإجراء.", () => {
+            employees = []; 
+            headOfficeData = {};
+            localStorage.clear(); 
+            showCustomMessage("نجاح", "تم مسح جميع البيانات.", "success");
+            setTimeout(() => location.reload(), 1500);
+        });
+    }
+
+    window.onload = () => {
+        const saved = localStorage.getItem('tadamun_db_final_v2026');
+        if(saved) {
+            try {
+                const p = JSON.parse(saved); 
+                employees = p.data || [];
+                headOfficeData = p.headOfficeData || {};
+                
+                if (p.hm || p.hf) {
+                    headOfficeData["بيانات سابقة"] = { m: parseInt(p.hm) || 0, f: parseInt(p.hf) || 0 };
+                }
+
+                initFilters(); 
+                runFilters();
+            } catch(e) {
+                console.error("Error loading saved data", e);
+            }
+        }
+    };
+</script>
+</body>
+</html>
